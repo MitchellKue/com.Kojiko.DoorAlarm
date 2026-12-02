@@ -13,9 +13,9 @@ DoorSensor doorSensor(PIN_DOOR_SENSOR, DOOR_INPUT_INVERTED, DOOR_DEBOUNCE_MS);
 Button bypassButton(PIN_BYPASS_BUTTON, BUTTON_INPUT_INVERTED, BUTTON_DEBOUNCE_MS);
 Beeper beeper(PIN_BUZZER);
 LightEngineNeo lightEngine(PIN_NEOPIXEL, NUM_PIXELS);
-
-AlarmController controller(doorSensor, bypassButton, beeper, lightEngine);
-NetworkService networkService(controller);
+BatterySensor battery(PIN_BATTERY_SENSE);
+AlarmController alarmController(doorSensor, bypassButton, beeper, lightEngine, battery);
+NetworkService networkService(alarmController);
 
 void setup() {
   Serial.begin(SERIAL_BAUD);
@@ -23,11 +23,11 @@ void setup() {
   Serial.println();
   Serial.println("Door Alarm Boot");
 
-  controller.begin();
+  alarmController.begin();
   networkService.begin();
 }
 
 void loop() {
-  controller.update();
+  alarmController.update();
   networkService.update();
 }

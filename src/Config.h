@@ -33,3 +33,8 @@ static const unsigned long ALERT_OFF_MS = 140;
 static const unsigned long LIGHT_BLINK_BYPASS_MS = 250;
 static const unsigned long LIGHT_BLINK_ALERT_MS = 100;
 static const unsigned long LIGHT_BREATHE_IDLE_MS = 1200;
+
+// Battery sensing
+static const float ADC_REFERENCE_VOLTAGE = 3.3f;
+static const int ADC_MAX_READING = 4095;
+static const float BATTERY_DIVIDER_RATIO = 2.0f; // 100k / 100k divider

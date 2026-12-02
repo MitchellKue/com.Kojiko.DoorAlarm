@@ -20,12 +20,14 @@ private:
   bool _outputOn = false;
 
   const unsigned int* _durations = nullptr;
+  const unsigned int* _frequencies = nullptr;
+
   uint8_t _durationCount = 0;
   uint8_t _index = 0;
   unsigned long _stepStartedMs = 0;
   bool _repeat = false;
 
-  void outputOn();
+  void outputOn(unsigned int frequency);
   void outputOff();
   void loadPattern(BeepPattern pattern);
 };

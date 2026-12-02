@@ -60,6 +60,15 @@ String WebPortal::statusJson() const {
   json += "\",";
   json += "\"door\":\"";
   json += doorToApiString(_statusSource.isDoorOpen());
+  json += "\",";
+  json += "\"batteryVoltage\":";
+  json += String(_statusSource.batteryVoltage(), 2);
+  json += ",";
+  json += "\"apMode\":";
+  json += (_apMode ? "true" : "false");
+  json += ",";
+  json += "\"networkLabel\":\"";
+  json += _networkLabel;
   json += "\"";
   json += "}";
   return json;
@@ -67,33 +76,57 @@ String WebPortal::statusJson() const {
 
 String WebPortal::htmlPage() const {
   String html;
+  html.reserve(9000);
+
   html += "<!DOCTYPE html><html><head>";
+  html += "<meta charset='utf-8'>";
   html += "<meta name='viewport' content='width=device-width, initial-scale=1'>";
   html += "<title>Door Alarm Setup</title>";
   html += "<style>";
   html += "body{font-family:Arial,sans-serif;background:#111827;color:#f9fafb;margin:0;padding:0;}";
   html += ".wrap{max-width:560px;margin:0 auto;padding:24px;}";
-  html += ".card{background:#1f2937;border-radius:12px;padding:20px;margin-bottom:20px;}";
+  html += ".card{background:#1f2937;border-radius:12px;padding:20px;margin-bottom:20px;box-shadow:0 10px 30px rgba(0,0,0,0.25);}";
   html += "input{width:100%;padding:12px;margin-top:8px;margin-bottom:16px;border-radius:8px;border:1px solid #374151;background:#111827;color:#f9fafb;box-sizing:border-box;}";
   html += "button{width:100%;padding:12px;border:none;border-radius:8px;background:#2563eb;color:white;font-size:16px;cursor:pointer;}";
+  html += "button:hover{background:#1d4ed8;}";
   html += ".muted{color:#9ca3af;font-size:14px;}";
   html += ".value{font-weight:bold;color:#60a5fa;}";
+  html += ".ok{color:#34d399;font-weight:bold;}";
+  html += ".warn{color:#fbbf24;font-weight:bold;}";
+  html += ".danger{color:#f87171;font-weight:bold;}";
+  html += ".banner{display:none;background:#7f1d1d;border:1px solid #ef4444;color:#fee2e2;border-radius:12px;padding:16px;margin-bottom:20px;}";
+  html += ".banner.show{display:block;}";
+  html += ".small{font-size:12px;color:#9ca3af;}";
+  html += ".dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:middle;}";
+  html += ".dot.green{background:#10b981;}";
+  html += ".dot.yellow{background:#f59e0b;}";
+  html += ".dot.red{background:#ef4444;}";
   html += "</style></head><body>";
+
   html += "<div class='wrap'>";
+
+  html += "<div id='alarmBanner' class='banner'>";
+  html += "<h2 style='margin-top:0;'>Alarm Active</h2>";
+  html += "<p style='margin-bottom:0;'>The monitored door has triggered the alarm state.</p>";
+  html += "</div>";
+
   html += "<div class='card'>";
   html += "<h1>Door Alarm</h1>";
-  html += "<p class='muted'>Network mode: <span class='value'>";
+  html += "<p class='muted'>Network mode: <span id='networkMode' class='value'>";
   html += (_apMode ? "Access Point Setup" : "Connected");
   html += "</span></p>";
-  html += "<p class='muted'>Network: <span class='value'>";
+  html += "<p class='muted'>Network: <span id='networkLabel' class='value'>";
   html += _networkLabel;
   html += "</span></p>";
-  html += "<p class='muted'>Mode: <span class='value'>";
+  html += "<p class='muted'>Mode: <span id='mode' class='value'>";
   html += modeToApiString(_statusSource.currentMode());
   html += "</span></p>";
-  html += "<p class='muted'>Door: <span class='value'>";
+  html += "<p class='muted'>Door: <span id='door' class='value'>";
   html += doorToApiString(_statusSource.isDoorOpen());
-  html += "</span></p>";
+  html += "<p class='muted'>Battery: <span id='batteryVoltage' class='value'>";
+  html += String(_statusSource.batteryVoltage(), 2);
+  html += " V</span></p>";
+  html += "<p class='small'>Status refreshes automatically every 3 seconds.</p>";
   html += "</div>";
 
   if (_apMode) {
@@ -112,9 +145,73 @@ String WebPortal::htmlPage() const {
   html += "<div class='card'>";
   html += "<h2>API</h2>";
   html += "<p class='muted'>GET /status returns current mode and door state as JSON.</p>";
+  html += "<p class='muted'>This page polls the status endpoint automatically.</p>";
   html += "</div>";
 
-  html += "</div></body></html>";
+  html += "</div>";
+
+  html += "<script>";
+  html += "let lastMode='";
+  html += modeToApiString(_statusSource.currentMode());
+  html += "';";
+  html += "let lastDoor='";
+  html += doorToApiString(_statusSource.isDoorOpen());
+  html += "';";
+
+  html += "function setText(id,value){";
+  html += "var el=document.getElementById(id);";
+  html += "if(el){el.textContent=value;}";
+  html += "}";
+
+  html += "function updateBanner(mode){";
+  html += "var banner=document.getElementById('alarmBanner');";
+  html += "if(!banner){return;}";
+  html += "if(mode==='alarm'){banner.classList.add('show');}";
+  html += "else{banner.classList.remove('show');}";
+  html += "}";
+
+  html += "function maybeNotify(mode,door){";
+  html += "if(mode==='alarm' && lastMode!=='alarm'){";
+  html += "if('Notification' in window && Notification.permission==='granted'){";
+  html += "try{new Notification('Door Alarm Alert',{body:'Alarm triggered. Door is '+door+'.'});}catch(e){}";
+  html += "}";
+  html += "}";
+  html += "}";
+
+  html += "async function refreshStatus(){";
+  html += "try{";
+  html += "const res=await fetch('/status',{cache:'no-store'});";
+  html += "if(!res.ok){throw new Error('HTTP '+res.status);}";
+  html += "const data=await res.json();";
+
+  html += "setText('mode',data.mode||'unknown');";
+  html += "setText('door',data.door||'unknown');";
+  html += "setText('networkMode',data.apMode?'Access Point Setup':'Connected');";
+  html += "setText('networkLabel',data.networkLabel||'');";
+  html += "setText('batteryVoltage', (data.batteryVoltage !== undefined ? Number(data.batteryVoltage).toFixed(2) + ' V' : 'unknown'));";
+  html += "updateBanner(data.mode||'unknown');";
+  html += "maybeNotify(data.mode||'unknown',data.door||'unknown');";
+
+  html += "lastMode=data.mode||'unknown';";
+  html += "lastDoor=data.door||'unknown';";
+  html += "}catch(e){";
+  html += "console.log('status refresh failed',e);";
+  html += "}";
+  html += "}";
+
+  html += "function initNotifications(){";
+  html += "if('Notification' in window && Notification.permission==='default'){";
+  html += "Notification.requestPermission().catch(function(){});";
+  html += "}";
+  html += "}";
+
+  html += "updateBanner(lastMode);";
+  html += "initNotifications();";
+  html += "refreshStatus();";
+  html += "setInterval(refreshStatus,3000);";
+  html += "</script>";
+
+  html += "</body></html>";
   return html;
 }
 

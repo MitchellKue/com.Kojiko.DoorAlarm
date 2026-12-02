@@ -7,4 +7,5 @@ public:
 
   virtual DeviceMode currentMode() const = 0;
   virtual bool isDoorOpen() const = 0;
+  virtual float batteryVoltage() const = 0;
 };

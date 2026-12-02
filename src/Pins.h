@@ -13,3 +13,6 @@ static const int PIN_LED_B       = 9;
 
 // NeoPixel data pin
 static const int PIN_NEOPIXEL    = 48;
+
+// Battery voltage sense ADC pin
+static const int PIN_BATTERY_SENSE = 1;

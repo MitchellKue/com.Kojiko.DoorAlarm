@@ -6,8 +6,8 @@ static const RgbColor COLOR_AMBER = {255, 100, 0};
 static const RgbColor COLOR_RED   = {255, 0, 0};
 static const RgbColor COLOR_BLUE  = {0, 0, 255};
 
-AlarmController::AlarmController(DoorSensor& door, Button& bypassButton, Beeper& beeper, ILightEngine& light)
-  : _door(door), _button(bypassButton), _beeper(beeper), _light(light) {
+AlarmController::AlarmController(DoorSensor& door, Button& bypassButton, Beeper& beeper, ILightEngine& light, BatterySensor& battery)
+  : _door(door), _button(bypassButton), _beeper(beeper), _light(light), _battery(battery) {
 }
 
 DeviceMode AlarmController::currentMode() const {
@@ -16,6 +16,10 @@ DeviceMode AlarmController::currentMode() const {
 
 bool AlarmController::isDoorOpen() const {
   return _door.isOpen();
+}
+
+float AlarmController::batteryVoltage() const {
+  return _battery.readVoltage();
 }
 
 const char* AlarmController::modeToString(DeviceMode mode) {
@@ -54,6 +58,7 @@ void AlarmController::begin() {
   _button.begin();
   _beeper.begin();
   _light.begin();
+  _battery.begin();
 
   runStartupTest();
   enterArmed(false);
