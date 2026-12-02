@@ -1,0 +1,42 @@
+#pragma once
+#include <Arduino.h>
+#include "Types.h"
+#include "DoorSensor.h"
+#include "Button.h"
+#include "Beeper.h"
+#include "ILightEngine.h"
+#include "net/IStatusSource.h"
+
+class AlarmController : public IStatusSource {
+public:
+  AlarmController(DoorSensor& door, Button& bypassButton, Beeper& beeper, ILightEngine& light);
+
+  void begin();
+  void update();
+
+  DeviceMode currentMode() const override;
+  bool isDoorOpen() const override;
+
+private:
+  DoorSensor& _door;
+  Button& _button;
+  Beeper& _beeper;
+  ILightEngine& _light;
+
+  DeviceMode _mode = DeviceMode::ARMED;
+  unsigned long _bypassUntilMs = 0;
+
+  void runStartupTest();
+  void setMode(DeviceMode mode);
+
+  void enterArmed(bool playTone);
+  void enterBypass();
+  void enterAlarm();
+
+  void handleDoorEvents();
+  void handleButtonEvents();
+  void updateBypassTimeout();
+
+  void applyIndicatorsForMode();
+  const char* modeToString(DeviceMode mode);
+};
