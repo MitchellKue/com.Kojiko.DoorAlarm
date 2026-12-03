@@ -13,6 +13,13 @@ enum class DeviceMode {
   ALARM
 };
 
+enum class BatteryState {
+  HEALTHY,
+  NORMAL,
+  LOW_BATTERY,
+  CRITICAL
+};
+
 enum class LightPattern {
   OFF,
   SOLID,
@@ -27,6 +34,8 @@ enum class BeepPattern {
   DOOR_CLOSE,
   MODE_ARMED,
   MODE_BYPASS,
+  BYPASS_CONFIRM_LONG,
+  BATTERY_LOW,
   ALERT,
   TEST
 };

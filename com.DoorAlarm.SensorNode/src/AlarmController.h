@@ -19,6 +19,10 @@ public:
   bool isDoorOpen() const override;
   float batteryVoltage() const override;
 
+  void enterBypass(BeepPattern pattern);
+  void requestBypassFromButton();
+  void requestBypassFromWeb();
+
 private:
   DoorSensor& _door;
   Button& _button;
@@ -28,6 +32,9 @@ private:
 
   DeviceMode _mode = DeviceMode::ARMED;
   unsigned long _bypassUntilMs = 0;
+
+  BatteryState _batteryState = BatteryState::NORMAL;
+  unsigned long _lastBatteryReminderMs = 0;
 
   void runStartupTest();
   void setMode(DeviceMode mode);
@@ -39,6 +46,7 @@ private:
   void handleDoorEvents();
   void handleButtonEvents();
   void updateBypassTimeout();
+  void updateBatteryMonitoring();
 
   void applyIndicatorsForMode();
   const char* modeToString(DeviceMode mode);

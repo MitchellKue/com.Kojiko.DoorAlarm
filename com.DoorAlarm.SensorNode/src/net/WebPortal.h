@@ -2,10 +2,11 @@
 #include <Arduino.h>
 #include <WebServer.h>
 #include "IStatusSource.h"
+#include "../AlarmController.h"
 
 class WebPortal {
 public:
-  explicit WebPortal(IStatusSource& statusSource);
+  WebPortal(IStatusSource& statusSource, AlarmController& alarmController);
 
   void begin();
   void update();
@@ -21,6 +22,7 @@ public:
 private:
   WebServer _server;
   IStatusSource& _statusSource;
+  AlarmController& _alarmController;
 
   bool _apMode = false;
   String _networkLabel;
@@ -33,6 +35,7 @@ private:
   void handleRoot();
   void handleStatus();
   void handleConfigure();
+  void handleBypass();
   void handleNotFound();
 
   String htmlPage() const;

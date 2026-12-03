@@ -15,7 +15,7 @@ Beeper beeper(PIN_BUZZER);
 LightEngineNeo lightEngine(PIN_NEOPIXEL, NUM_PIXELS);
 BatterySensor battery(PIN_BATTERY_SENSE);
 AlarmController alarmController(doorSensor, bypassButton, beeper, lightEngine, battery);
-NetworkService networkService(alarmController);
+NetworkService networkService(alarmController, alarmController);
 
 void setup() {
   Serial.begin(SERIAL_BAUD);

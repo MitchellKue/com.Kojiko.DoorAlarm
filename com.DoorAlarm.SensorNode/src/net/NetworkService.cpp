@@ -5,8 +5,8 @@ static const char* PREF_KEY_SSID = "ssid";
 static const char* PREF_KEY_PASS = "pass";
 static const unsigned long WIFI_CONNECT_TIMEOUT_MS = 15000;
 
-NetworkService::NetworkService(IStatusSource& statusSource)
-  : _webPortal(statusSource), _statusSource(statusSource) {
+NetworkService::NetworkService(IStatusSource& statusSource, AlarmController& alarmController)
+  : _webPortal(statusSource, alarmController), _statusSource(statusSource), _alarmController(alarmController) {
 }
 
 void NetworkService::begin() {

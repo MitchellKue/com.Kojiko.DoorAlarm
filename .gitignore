@@ -24,6 +24,8 @@ passwords.h
 *.code-workspace
 *.sublime-project
 *.sublime-workspace
+arduino.json
+c_cpp_properties.json
 
 # OS-generated files
 .DS_Store

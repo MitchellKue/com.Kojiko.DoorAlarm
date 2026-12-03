@@ -1,7 +1,7 @@
 #include "WebPortal.h"
 
-WebPortal::WebPortal(IStatusSource& statusSource)
-  : _server(80), _statusSource(statusSource) {
+WebPortal::WebPortal(IStatusSource& statusSource, AlarmController& alarmController)
+  : _server(80), _statusSource(statusSource), _alarmController(alarmController) {
 }
 
 void WebPortal::begin() {
@@ -76,7 +76,7 @@ String WebPortal::statusJson() const {
 
 String WebPortal::htmlPage() const {
   String html;
-  html.reserve(9000);
+  html.reserve(11000);
 
   html += "<!DOCTYPE html><html><head>";
   html += "<meta charset='utf-8'>";
@@ -89,6 +89,7 @@ String WebPortal::htmlPage() const {
   html += "input{width:100%;padding:12px;margin-top:8px;margin-bottom:16px;border-radius:8px;border:1px solid #374151;background:#111827;color:#f9fafb;box-sizing:border-box;}";
   html += "button{width:100%;padding:12px;border:none;border-radius:8px;background:#2563eb;color:white;font-size:16px;cursor:pointer;}";
   html += "button:hover{background:#1d4ed8;}";
+  html += "button:disabled{opacity:0.6;cursor:not-allowed;}";
   html += ".muted{color:#9ca3af;font-size:14px;}";
   html += ".value{font-weight:bold;color:#60a5fa;}";
   html += ".ok{color:#34d399;font-weight:bold;}";
@@ -101,6 +102,9 @@ String WebPortal::htmlPage() const {
   html += ".dot.green{background:#10b981;}";
   html += ".dot.yellow{background:#f59e0b;}";
   html += ".dot.red{background:#ef4444;}";
+  html += ".actionBtn{background:#7c3aed;}";
+  html += ".actionBtn:hover{background:#6d28d9;}";
+  html += ".statusMsg{margin-top:12px;font-size:14px;color:#cbd5e1;min-height:20px;}";
   html += "</style></head><body>";
 
   html += "<div class='wrap'>";
@@ -123,10 +127,18 @@ String WebPortal::htmlPage() const {
   html += "</span></p>";
   html += "<p class='muted'>Door: <span id='door' class='value'>";
   html += doorToApiString(_statusSource.isDoorOpen());
+  html += "</span></p>";
   html += "<p class='muted'>Battery: <span id='batteryVoltage' class='value'>";
   html += String(_statusSource.batteryVoltage(), 2);
   html += " V</span></p>";
   html += "<p class='small'>Status refreshes automatically every 3 seconds.</p>";
+  html += "</div>";
+
+  html += "<div class='card'>";
+  html += "<h2>Alarm Actions</h2>";
+  html += "<p class='muted'>If the alarm is sounding and the baby is visible, use this button to enter bypass and play the steady reassurance tone.</p>";
+  html += "<button id='bypassBtn' class='actionBtn' type='button'>Baby Visible - Bypass Alarm</button>";
+  html += "<div id='actionStatus' class='statusMsg'></div>";
   html += "</div>";
 
   if (_apMode) {
@@ -145,6 +157,7 @@ String WebPortal::htmlPage() const {
   html += "<div class='card'>";
   html += "<h2>API</h2>";
   html += "<p class='muted'>GET /status returns current mode and door state as JSON.</p>";
+  html += "<p class='muted'>POST /bypass triggers the web bypass action.</p>";
   html += "<p class='muted'>This page polls the status endpoint automatically.</p>";
   html += "</div>";
 
@@ -178,6 +191,11 @@ String WebPortal::htmlPage() const {
   html += "}";
   html += "}";
 
+  html += "function setActionStatus(msg){";
+  html += "var el=document.getElementById('actionStatus');";
+  html += "if(el){el.textContent=msg;}";
+  html += "}";
+
   html += "async function refreshStatus(){";
   html += "try{";
   html += "const res=await fetch('/status',{cache:'no-store'});";
@@ -188,7 +206,7 @@ String WebPortal::htmlPage() const {
   html += "setText('door',data.door||'unknown');";
   html += "setText('networkMode',data.apMode?'Access Point Setup':'Connected');";
   html += "setText('networkLabel',data.networkLabel||'');";
-  html += "setText('batteryVoltage', (data.batteryVoltage !== undefined ? Number(data.batteryVoltage).toFixed(2) + ' V' : 'unknown'));";
+  html += "setText('batteryVoltage',(data.batteryVoltage !== undefined ? Number(data.batteryVoltage).toFixed(2) + ' V' : 'unknown'));";
   html += "updateBanner(data.mode||'unknown');";
   html += "maybeNotify(data.mode||'unknown',data.door||'unknown');";
 
@@ -199,14 +217,38 @@ String WebPortal::htmlPage() const {
   html += "}";
   html += "}";
 
+  html += "async function triggerBypass(){";
+  html += "var btn=document.getElementById('bypassBtn');";
+  html += "if(btn){btn.disabled=true;}";
+  html += "setActionStatus('Sending bypass request...');";
+  html += "try{";
+  html += "const res=await fetch('/bypass',{method:'POST'});";
+  html += "if(!res.ok){throw new Error('HTTP '+res.status);}";
+  html += "const data=await res.json();";
+  html += "setActionStatus(data && data.ok ? 'Bypass activated.' : 'Bypass request completed.');";
+  html += "await refreshStatus();";
+  html += "}catch(e){";
+  html += "console.log('bypass request failed',e);";
+  html += "setActionStatus('Bypass request failed. Try again.');";
+  html += "}finally{";
+  html += "if(btn){btn.disabled=false;}";
+  html += "}";
+  html += "}";
+
   html += "function initNotifications(){";
   html += "if('Notification' in window && Notification.permission==='default'){";
   html += "Notification.requestPermission().catch(function(){});";
   html += "}";
   html += "}";
 
+  html += "function initActions(){";
+  html += "var btn=document.getElementById('bypassBtn');";
+  html += "if(btn){btn.addEventListener('click',triggerBypass);}";
+  html += "}";
+
   html += "updateBanner(lastMode);";
   html += "initNotifications();";
+  html += "initActions();";
   html += "refreshStatus();";
   html += "setInterval(refreshStatus,3000);";
   html += "</script>";
@@ -247,6 +289,19 @@ void WebPortal::handleConfigure() {
   _server.send(200, "text/html", html);
 }
 
+void WebPortal::handleBypass() {
+  _alarmController.requestBypassFromWeb();
+
+  String json = "{";
+  json += "\"ok\":true,";
+  json += "\"mode\":\"";
+  json += modeToApiString(_statusSource.currentMode());
+  json += "\"";
+  json += "}";
+
+  _server.send(200, "application/json", json);
+}
+
 void WebPortal::handleNotFound() {
   _server.send(404, "text/plain", "Not found");
 }
@@ -255,5 +310,6 @@ void WebPortal::registerRoutes() {
   _server.on("/", HTTP_GET, [this]() { handleRoot(); });
   _server.on("/status", HTTP_GET, [this]() { handleStatus(); });
   _server.on("/configure", HTTP_POST, [this]() { handleConfigure(); });
+  _server.on("/bypass", HTTP_POST, [this]() { handleBypass(); });
   _server.onNotFound([this]() { handleNotFound(); });
 }

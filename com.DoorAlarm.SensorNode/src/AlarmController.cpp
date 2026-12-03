@@ -1,10 +1,11 @@
 #include "AlarmController.h"
 #include "Config.h"
 
-static const RgbColor COLOR_GREEN = {0, 180, 0};
-static const RgbColor COLOR_AMBER = {255, 100, 0};
-static const RgbColor COLOR_RED   = {255, 0, 0};
-static const RgbColor COLOR_BLUE  = {0, 0, 255};
+static const RgbColor COLOR_GREEN  = {0, 180, 0};
+static const RgbColor COLOR_AMBER  = {255, 100, 0};
+static const RgbColor COLOR_RED    = {255, 0, 0};
+static const RgbColor COLOR_BLUE   = {0, 0, 255};
+static const RgbColor COLOR_PURPLE = {160, 0, 200};
 
 AlarmController::AlarmController(DoorSensor& door, Button& bypassButton, Beeper& beeper, ILightEngine& light, BatterySensor& battery)
   : _door(door), _button(bypassButton), _beeper(beeper), _light(light), _battery(battery) {
@@ -61,7 +62,16 @@ void AlarmController::begin() {
   _battery.begin();
 
   runStartupTest();
-  enterArmed(false);
+
+  _batteryState = _battery.readState();
+  _lastBatteryReminderMs = millis();
+
+  if (_door.isOpen()) {
+    Serial.println("Boot with door open -> alarm");
+    enterAlarm();
+  } else {
+    enterArmed(false);
+  }
 }
 
 void AlarmController::setMode(DeviceMode mode) {
@@ -78,31 +88,43 @@ void AlarmController::setMode(DeviceMode mode) {
 }
 
 void AlarmController::applyIndicatorsForMode() {
-  switch (_mode) {
-    case DeviceMode::ARMED:
-      _light.setSolid(COLOR_GREEN);
-      break;
-
-    case DeviceMode::BYPASS:
-      _light.setBlink(COLOR_AMBER, LIGHT_BLINK_BYPASS_MS);
-      break;
-
-    case DeviceMode::ALARM:
-      _light.setBlink(COLOR_RED, LIGHT_BLINK_ALERT_MS);
-      break;
+  if (_mode == DeviceMode::ALARM) {
+    _light.setBlink(COLOR_RED, LIGHT_BLINK_ALERT_MS);
+    return;
   }
+
+  if (_mode == DeviceMode::BYPASS) {
+    _light.setBlink(COLOR_PURPLE, LIGHT_BLINK_BYPASS_MS);
+    return;
+  }
+
+  if (_batteryState == BatteryState::LOW_BATTERY || _batteryState == BatteryState::CRITICAL) {
+    _light.setBreathe(COLOR_AMBER, LIGHT_BREATHE_LOW_BATTERY_MS);
+    return;
+  }
+
+  _light.setSolid(COLOR_GREEN);
 }
 
 void AlarmController::enterArmed(bool playTone) {
   _beeper.stop();
+
+  if (_door.isOpen()) {
+    Serial.println("Cannot remain armed: door is open");
+    enterAlarm();
+    return;
+  }
+
   setMode(DeviceMode::ARMED);
 
   if (playTone) {
     _beeper.play(BeepPattern::MODE_ARMED);
   }
+
+  applyIndicatorsForMode();
 }
 
-void AlarmController::enterBypass() {
+void AlarmController::enterBypass(BeepPattern pattern) {
   unsigned long now = millis();
 
   _beeper.stop();
@@ -114,10 +136,20 @@ void AlarmController::enterBypass() {
   }
 
   setMode(DeviceMode::BYPASS);
-  _beeper.play(BeepPattern::MODE_BYPASS);
+  _beeper.play(pattern);
 
   Serial.print("Bypass until ms=");
   Serial.println(_bypassUntilMs);
+
+  applyIndicatorsForMode();
+}
+
+void AlarmController::requestBypassFromButton() {
+  enterBypass(BeepPattern::MODE_BYPASS);
+}
+
+void AlarmController::requestBypassFromWeb() {
+  enterBypass(BeepPattern::BYPASS_CONFIRM_LONG);
 }
 
 void AlarmController::enterAlarm() {
@@ -133,7 +165,7 @@ void AlarmController::enterAlarm() {
 void AlarmController::handleButtonEvents() {
   if (_button.wasPressed()) {
     Serial.println("Bypass button pressed");
-    enterBypass();
+    requestBypassFromButton();
   }
 }
 
@@ -170,9 +202,53 @@ void AlarmController::updateBypassTimeout() {
   if ((long)(now - _bypassUntilMs) >= 0) {
     Serial.println("Bypass expired");
     enterArmed(false);
+  }
+}
 
-    if (_door.isOpen()) {
-      enterAlarm();
+void AlarmController::updateBatteryMonitoring() {
+  BatteryState newState = _battery.readState();
+  unsigned long now = millis();
+
+  if (newState != _batteryState) {
+    _batteryState = newState;
+
+    Serial.print("Battery state -> ");
+    switch (_batteryState) {
+      case BatteryState::HEALTHY:
+        Serial.println("HEALTHY");
+        break;
+      case BatteryState::NORMAL:
+        Serial.println("NORMAL");
+        break;
+      case BatteryState::LOW_BATTERY:
+        Serial.println("LOW_BATTERY");
+        break;
+      case BatteryState::CRITICAL:
+        Serial.println("CRITICAL");
+        break;
+    }
+
+    applyIndicatorsForMode();
+
+    if (_batteryState == BatteryState::LOW_BATTERY || _batteryState == BatteryState::CRITICAL) {
+      if (_mode != DeviceMode::ALARM && _mode != DeviceMode::BYPASS) {
+        _beeper.play(BeepPattern::BATTERY_LOW);
+      }
+      _lastBatteryReminderMs = now;
+    }
+  }
+
+  if (_batteryState == BatteryState::LOW_BATTERY || _batteryState == BatteryState::CRITICAL) {
+    unsigned long reminderInterval =
+      (_batteryState == BatteryState::CRITICAL)
+        ? BATTERY_CRITICAL_BEEP_REMINDER_MS
+        : BATTERY_LOW_BEEP_REMINDER_MS;
+
+    if ((now - _lastBatteryReminderMs) >= reminderInterval) {
+      if (_mode != DeviceMode::ALARM && _mode != DeviceMode::BYPASS) {
+        _beeper.play(BeepPattern::BATTERY_LOW);
+      }
+      _lastBatteryReminderMs = now;
     }
   }
 }
@@ -184,6 +260,7 @@ void AlarmController::update() {
   handleButtonEvents();
   handleDoorEvents();
   updateBypassTimeout();
+  updateBatteryMonitoring();
 
   _beeper.update();
   _light.update();

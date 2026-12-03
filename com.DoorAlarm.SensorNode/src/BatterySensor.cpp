@@ -15,3 +15,21 @@ float BatterySensor::readVoltage() const {
   float batteryVoltage = adcVoltage * BATTERY_DIVIDER_RATIO;
   return batteryVoltage;
 }
+
+BatteryState BatterySensor::readState() const {
+  float voltage = readVoltage();
+
+  if (voltage < BATTERY_CRITICAL_VOLTAGE) {
+    return BatteryState::CRITICAL;
+  }
+
+  if (voltage < BATTERY_LOW_VOLTAGE) {
+    return BatteryState::LOW_BATTERY;
+  }
+
+  if (voltage >= BATTERY_HEALTHY_VOLTAGE) {
+    return BatteryState::HEALTHY;
+  }
+
+  return BatteryState::NORMAL;
+}

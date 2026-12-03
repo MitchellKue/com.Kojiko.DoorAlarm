@@ -4,10 +4,11 @@
 #include <Preferences.h>
 #include "IStatusSource.h"
 #include "WebPortal.h"
+#include "../AlarmController.h"
 
 class NetworkService {
 public:
-  explicit NetworkService(IStatusSource& statusSource);
+  NetworkService(IStatusSource& statusSource, AlarmController& alarmController);
 
   void begin();
   void update();
@@ -16,6 +17,7 @@ private:
   Preferences _preferences;
   WebPortal _webPortal;
   IStatusSource& _statusSource;
+  AlarmController& _alarmController;
 
   bool _apMode = false;
   String _apSsid = "DoorAlarm-Setup";

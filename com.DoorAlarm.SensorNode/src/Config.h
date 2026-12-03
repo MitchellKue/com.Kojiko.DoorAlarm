@@ -33,8 +33,18 @@ static const unsigned long ALERT_OFF_MS = 140;
 static const unsigned long LIGHT_BLINK_BYPASS_MS = 250;
 static const unsigned long LIGHT_BLINK_ALERT_MS = 100;
 static const unsigned long LIGHT_BREATHE_IDLE_MS = 1200;
+static const unsigned long LIGHT_BREATHE_LOW_BATTERY_MS = 1600;
 
 // Battery sensing
-static const float ADC_REFERENCE_VOLTAGE = 3.3f;
+static const float ADC_REFERENCE_VOLTAGE = 4.2f;
 static const int ADC_MAX_READING = 4095;
 static const float BATTERY_DIVIDER_RATIO = 2.0f; // 100k / 100k divider
+
+// Battery thresholds for 1-cell Li-ion/LiPo
+static const float BATTERY_CRITICAL_VOLTAGE = 3.30f;
+static const float BATTERY_LOW_VOLTAGE = 3.50f;
+static const float BATTERY_HEALTHY_VOLTAGE = 3.80f;
+
+// Battery reminder cadence
+static const unsigned long BATTERY_LOW_BEEP_REMINDER_MS = 120000;      // 2 min
+static const unsigned long BATTERY_CRITICAL_BEEP_REMINDER_MS = 60000;  // 30 sec

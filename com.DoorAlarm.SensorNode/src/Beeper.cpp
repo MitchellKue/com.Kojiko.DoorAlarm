@@ -1,27 +1,33 @@
 #include "Beeper.h"
 #include "Config.h"
 
-static const unsigned int PATTERN_BOOT[]        = {120, 70, 120};
-static const unsigned int FREQ_BOOT[]           = {1200, 0, 1800};
+static const unsigned int PATTERN_BOOT[]               = {120, 70, 120};
+static const unsigned int FREQ_BOOT[]                  = {1200, 0, 1800};
 
-static const unsigned int PATTERN_DOOR_OPEN[]   = {120};
-static const unsigned int FREQ_DOOR_OPEN[]      = {1400};
+static const unsigned int PATTERN_DOOR_OPEN[]          = {120};
+static const unsigned int FREQ_DOOR_OPEN[]             = {1400};
 
-static const unsigned int PATTERN_DOOR_CLOSE[]  = {80};
-static const unsigned int FREQ_DOOR_CLOSE[]     = {900};
+static const unsigned int PATTERN_DOOR_CLOSE[]         = {80};
+static const unsigned int FREQ_DOOR_CLOSE[]            = {900};
 
-static const unsigned int PATTERN_MODE_ARMED[]  = {60};
-static const unsigned int FREQ_MODE_ARMED[]     = {2000};
+static const unsigned int PATTERN_MODE_ARMED[]         = {60};
+static const unsigned int FREQ_MODE_ARMED[]            = {2000};
 
-static const unsigned int PATTERN_MODE_BYPASS[] = {70, 60, 70};
-static const unsigned int FREQ_MODE_BYPASS[]    = {1000, 0, 1500};
+static const unsigned int PATTERN_MODE_BYPASS[]        = {70, 60, 70};
+static const unsigned int FREQ_MODE_BYPASS[]           = {1000, 0, 1500};
 
-static const unsigned int PATTERN_TEST[]        = {60, 50, 60, 50, 60};
-static const unsigned int FREQ_TEST[]           = {1000, 0, 1500, 0, 2000};
+static const unsigned int PATTERN_BYPASS_CONFIRM_LONG[] = {3000};
+static const unsigned int FREQ_BYPASS_CONFIRM_LONG[]    = {1200};
+
+static const unsigned int PATTERN_BATTERY_LOW[]        = {70, 55, 70};
+static const unsigned int FREQ_BATTERY_LOW[]           = {1350, 0, 1350};
+
+static const unsigned int PATTERN_TEST[]               = {60, 50, 60, 50, 60};
+static const unsigned int FREQ_TEST[]                  = {1000, 0, 1500, 0, 2000};
 
 // Siren-style repeating alert
-static const unsigned int PATTERN_ALERT[]       = {180, 80, 180, 80, 180, 120};
-static const unsigned int FREQ_ALERT[]          = {1000, 0, 1400, 0, 1800, 0};
+static const unsigned int PATTERN_ALERT[]              = {180, 80, 180, 80, 180, 120};
+static const unsigned int FREQ_ALERT[]                 = {1000, 0, 1400, 0, 1800, 0};
 
 Beeper::Beeper(uint8_t pin)
   : _pin(pin) {
@@ -102,6 +108,18 @@ void Beeper::loadPattern(BeepPattern pattern) {
       _durations = PATTERN_MODE_BYPASS;
       _frequencies = FREQ_MODE_BYPASS;
       _durationCount = sizeof(PATTERN_MODE_BYPASS) / sizeof(PATTERN_MODE_BYPASS[0]);
+      break;
+
+    case BeepPattern::BYPASS_CONFIRM_LONG:
+      _durations = PATTERN_BYPASS_CONFIRM_LONG;
+      _frequencies = FREQ_BYPASS_CONFIRM_LONG;
+      _durationCount = sizeof(PATTERN_BYPASS_CONFIRM_LONG) / sizeof(PATTERN_BYPASS_CONFIRM_LONG[0]);
+      break;
+
+    case BeepPattern::BATTERY_LOW:
+      _durations = PATTERN_BATTERY_LOW;
+      _frequencies = FREQ_BATTERY_LOW;
+      _durationCount = sizeof(PATTERN_BATTERY_LOW) / sizeof(PATTERN_BATTERY_LOW[0]);
       break;
 
     case BeepPattern::ALERT:
